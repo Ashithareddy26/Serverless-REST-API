@@ -1,0 +1,25 @@
+version = 0.1
+
+[dafault.deploy.parameters]
+stack_name = "sam-serverless-api"
+resolve_s3 = true
+s3_prefix = "sam-serverless-api"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+image_repositories = []
+
+[dafault.global.parameters]
+region = "ap-south-1"
+
+[default.deploy.parameters]
+stack_name = "sam-serverless-api"
+resolve_s3 = true
+s3_prefix = "sam-serverless-api"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+image_repositories = []
+
+[default.global.parameters]
+region = "ap-south-1"
