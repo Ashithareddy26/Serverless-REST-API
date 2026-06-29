@@ -1,30 +1,34 @@
-import jwt
+# File: src/auth/authorizer.py
 import os
+import boto3
+import jwt
 
-SECRET = os.environ['JWT_SECRET']
+ssm = boto3.client('ssm', region_name='ap-south-1')
+
+def get_secret(param_name):
+    response = ssm.get_parameter(Name=param_name, WithDecryption=True)
+    return response['Parameter']['Value']
+
+SECRET = get_secret(os.environ['JWT_SECRET_PARAM'])
 
 def handler(event, context):
-    # Get the token from the Authorization header
-    # Token comes as: 'Bearer eyJhbGciOiJIUzI1NiJ9...'
-    token = event.get('authorizationToken', '').replace('Bearer ', '')
-    
     try:
-        # Verify and decode the token
+        token = event.get('authorizationToken', '').replace('Bearer ', '')
         payload = jwt.decode(token, SECRET, algorithms=['HS256'])
-        effect = 'Allow'  # Token is valid, let the request through
-    except jwt.PyJWTError:
-        effect = 'Deny'   # Token is invalid, block the request
+        effect = 'Allow'
+    except Exception as e:
+        print(f'Auth error: {str(e)}')
+        effect = 'Deny'
         payload = {}
-    
-    # Return an IAM policy that allows or denies the request
+
     return {
-        'principalId': payload.get('sub', 'user'),
+        'principalId': payload.get('user_id', 'user'),
         'policyDocument': {
             'Version': '2012-10-17',
             'Statement': [{
                 'Action': 'execute-api:Invoke',
                 'Effect': effect,
-                'Resource': event['methodArn']
+                'Resource': event['methodArn'].rsplit('/', 3)[0] + '/*/*'
             }]
         }
     }

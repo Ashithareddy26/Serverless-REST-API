@@ -1,25 +1,38 @@
 import json
-import os
-from pymongo import MongoClient
-from models.item import ItemUpdate
-from pydantic import ValidationError
+import boto3
 
-client = MongoClient(os.environ['MONGO_URI'])
-collection = client['itemsdb']['items']
+dynamodb = boto3.resource('dynamodb')
+table = dynamodb.Table('itemsTable')  # replace with your table
 
-def handler(event, context):
-    item_id = event['pathParameters']['id']
-    
+def lambda_handler(event, context):
     try:
-        body = ItemUpdate(**json.loads(event['body']))
-    except ValidationError as e:
-        return {'statusCode': 422, 'body': e.json()}
-    
-    # Only update fields that were actually sent
-    updates = {k: v for k, v in body.dict().items() if v is not None}
-    result = collection.update_one({'_id': item_id}, {'$set': updates})
-    
-    if result.matched_count == 0:
-        return {'statusCode': 404, 'body': json.dumps({'error': 'Item not found'})}
-    
-    return {'statusCode': 200, 'body': json.dumps({'message': 'Updated successfully'})}
+        body = json.loads(event['body'])
+
+        item_id = event['pathParameters']['id']
+        name = body['name']
+
+        response = table.update_item(
+            Key={'id': item_id},
+            UpdateExpression="set #n = :name",
+            ExpressionAttributeNames={
+                '#n': 'name'
+            },
+            ExpressionAttributeValues={
+                ':name': name
+            },
+            ReturnValues="UPDATED_NEW"
+        )
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': 'Item updated successfully',
+                'data': response
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': str(e)})
+        }

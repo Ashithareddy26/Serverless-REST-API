@@ -1,15 +1,24 @@
 import json
-import os
-from pymongo import MongoClient
+import boto3
 
-client = MongoClient(os.environ['MONGO_URI'])
-collection = client['itemsdb']['items']
+dynamodb = boto3.resource('dynamodb')
+table = dynamodb.Table('itemsTable')
 
-def handler(event, context):
-    item_id = event['pathParameters']['id']
-    result = collection.delete_one({'_id': item_id})
-    
-    if result.deleted_count == 0:
-        return {'statusCode': 404, 'body': json.dumps({'error': 'Item not found'})}
-    
-    return {'statusCode': 200, 'body': json.dumps({'message': 'Deleted successfully'})}
+def lambda_handler(event, context):
+    try:
+        item_id = event['pathParameters']['id']
+
+        table.delete_item(
+            Key={'id': item_id}
+        )
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({'message': 'Item deleted'})
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': str(e)})
+        }
